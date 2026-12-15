@@ -1,5 +1,14 @@
 # Sushi Otter
 
+<!-- play -->
+**▶ Play in your browser: [https://seojinseojin.github.io/sushi-otter/](https://seojinseojin.github.io/sushi-otter/)** (desktop or phone)
+
+<p>
+  <img src="docs/screenshots/desktop-03-midround.png" alt="Desktop gameplay" width="620">
+  <img src="docs/screenshots/mobile-04-later.png" alt="Phone gameplay" width="200">
+</p>
+
+
 A cozy turn-based puzzle at a conveyor-belt sushi bar. Turn the belt one step left or right. After each turn, every otter grabs a plate it ordered if that plate has stopped in front of it. Feed several otters on the same turn for a big bonus.
 
 **Rule in one sentence:** turn the belt so the plates each otter ordered stop in front of it. Serve 12 otters within 40 turns.
@@ -29,7 +38,7 @@ BALANCE=1 npx vitest run tests/balance.test.ts    # strategy report
 `?seed=123` fixes the round.
 
 ## Deploy
-`dist/` is a relative-path static site. `.github/workflows/deploy.yml` deploys to GitHub Pages when you run it by hand, after Pages is enabled with "GitHub Actions" as the source. It is not deployed.
+`dist/` is a relative-path static site. `.github/workflows/deploy.yml` deploys to GitHub Pages when you run it by hand, after Pages is enabled with "GitHub Actions" as the source. Live at https://seojinseojin.github.io/sushi-otter/.
 
 ## Credits
 All 3D art (otters, sushi, belt, kitchen) is procedural and lives in `src/game/`. Sounds are synthesised; the audio engine is adapted from the author's Autumn Pantry. Font: Fredoka (OFL). Code: MIT.
