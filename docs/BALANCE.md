@@ -22,3 +22,15 @@ Bots are in `src/game/bots.ts`:
 Over seeds 1–60 the planner averaged 1280 against 1187 for always-clockwise, a gain of about 8%, and won 41 of 60 rounds. Spinning one way stays a reasonable fallback. Planning with both directions is better, but not by a huge margin; a stronger human planner may do better than this bot. The unit test asserts lookahead > clockwise over 30 seeds.
 
 **Limitations:** the bots are not humans. Turn count is fixed at 40, but human session length and fun are unverified.
+
+## v3: two kitchens (after playtest feedback, current)
+Playtest: "so difficult". A second kitchen hatch at slot 6, opposite the first, feeds its own visible queue; the supply is dealt alternately to the two kitchens.
+
+| Strategy | Mean score | Served /12 | Rounds fully served |
+|---|---|---|---|
+| random | 954 | 6.8 | 0/20 |
+| clockwise | 1622 | 12.3 | 20/20 |
+| greedy | 1430 | 11.6 | 13/20 |
+| lookahead | 1796 | 12.7 | 20/20 |
+
+Serving everyone is now achievable. Score is where planning shows: the lookahead scores about 11% more than spinning one way, mostly from "together" bonuses and unused-turn bonuses.

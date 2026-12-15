@@ -44,6 +44,10 @@ const kitchenLabel = document.createElement('div');
 kitchenLabel.className = 'kitchen-label';
 kitchenLabel.textContent = 'Kitchen · next';
 bubbleLayer.appendChild(kitchenLabel);
+const kitchenLabel2 = document.createElement('div');
+kitchenLabel2.className = 'kitchen-label';
+kitchenLabel2.textContent = 'Kitchen 2 · next';
+bubbleLayer.appendChild(kitchenLabel2);
 
 const stage = new Stage(document.getElementById('app')!, { background: '#f1e3d3', pitch: 52, sunIntensity: 2.0, hemiIntensity: 1.6, shadowSize: 10 });
 const insetsFor = () => { stage.insets.bottom = 128; stage.insets.left = stage.insets.right = 16; };
@@ -122,6 +126,17 @@ kitchen.add(noren);
 kitchen.position.set(0, 0, -(R + 2.05));
 stage.scene.add(kitchen);
 const kitchenSlots = [-1.45, 0, 1.45].map((x) => new THREE.Vector3(x, 0.3, -(R + 2.0)));
+// second kitchen: a low counter at the front of the belt (no curtain, so it never hides the belt)
+const kitchen2 = new THREE.Group();
+const hatch2 = new THREE.Mesh(new RoundedBoxGeometry(3.5, 0.45, 1.25, 2, 0.15), mat('#a8794c'));
+hatch2.position.y = 0.05; hatch2.castShadow = true; hatch2.receiveShadow = true;
+kitchen2.add(hatch2);
+const trim2 = new THREE.Mesh(new RoundedBoxGeometry(3.6, 0.12, 0.18, 2, 0.05), mat('#2f4a6a', 0.95));
+trim2.position.set(0, 0.24, 0.62);
+kitchen2.add(trim2);
+kitchen2.position.set(0, 0, R + 1.95);
+stage.scene.add(kitchen2);
+const kitchenSlots2 = [-1.1, 0, 1.1].map((x) => new THREE.Vector3(x, 0.3, R + 1.9));
 
 // seats: cushions + otters
 const seatPos = CFG.seats.map((s) => slotPos(s, R + 1.72));
@@ -152,6 +167,7 @@ let game: Game;
 let busy = false;
 let plates: (THREE.Group | null)[] = [];
 let kitchenPlates: THREE.Group[] = [];
+let kitchenPlates2: THREE.Group[] = [];
 let seedForRetry = 0;
 const bubbles: HTMLDivElement[] = [];
 for (let i = 0; i < CFG.seats.length; i++) {
@@ -179,12 +195,15 @@ function placePlates(): void {
 
 function renderKitchen(): void {
   kitchenPlates.forEach((p) => stage.scene.remove(p));
-  kitchenPlates = game.kitchen.slice(0, 3).map((t, i) => {
+  kitchenPlates2.forEach((p) => stage.scene.remove(p));
+  const make = (q: typeof game.kitchen, slots: THREE.Vector3[]) => q.slice(0, 3).map((t, i) => {
     const p = buildPlate(t);
-    p.position.copy(kitchenSlots[i]);
+    p.position.copy(slots[i]);
     stage.scene.add(p);
     return p;
   });
+  kitchenPlates = make(game.kitchen, kitchenSlots);
+  kitchenPlates2 = make(game.kitchen2, kitchenSlots2);
 }
 
 function newGame(seed = urlSeed() ?? randomSeed()): void {
@@ -312,7 +331,7 @@ async function play(events: TurnEvent[]): Promise<void> {
   }
   for (const e of events) {
     if (e.kind !== 'refill') continue;
-    const p = kitchenPlates.shift();
+    const p = (e.kitchen === 1 ? kitchenPlates2 : kitchenPlates).shift();
     if (!p) continue;
     const from = p.position.clone(), to = slotPos(e.slot).setY(0.06);
     await tweens.add(0.28, (k) => { p.position.lerpVectors(from, to, k); p.position.y += Math.sin(k * Math.PI) * 0.4; });
@@ -353,6 +372,7 @@ function showRules(first: boolean): void {
     <p>Turn the sushi belt left or right. Every otter grabs a plate it ordered when that plate stops in front of it.</p>
     <div class="legend">${SUSHI.map((t) => `<span>${ICONS[t]}${SUSHI_INFO[t].name}</span>`).join('')}</div>
     <ul>
+      <li>Two kitchens (back and front) put a new plate on the belt whenever their spot is empty.</li>
       <li>Several otters eating in the same turn earn a big bonus.</li>
       <li>The dots show patience. Each bite buys a little more.</li>
       <li>Serve ${CFG.targetOrders} otters within ${CFG.turns} turns.</li>
@@ -412,6 +432,8 @@ runLoop((dt, time) => {
   });
   const kp = stage.toScreen(kitchenSlots[1].clone().add(new THREE.Vector3(0, 0, 0.95)));
   kitchenLabel.style.left = `${kp.x}px`; kitchenLabel.style.top = `${kp.y}px`;
-  kitchenPlates.forEach((p, i) => { p.rotation.y = tweens.reduced ? 0 : Math.sin(time * 1.5 + i) * 0.15; });
+  const kp2 = stage.toScreen(kitchenSlots2[1].clone().add(new THREE.Vector3(0, 0, 0.85)));
+  kitchenLabel2.style.left = `${kp2.x}px`; kitchenLabel2.style.top = `${kp2.y}px`;
+  [...kitchenPlates, ...kitchenPlates2].forEach((p, i) => { p.rotation.y = tweens.reduced ? 0 : Math.sin(time * 1.5 + i) * 0.15; });
   stage.render();
 });

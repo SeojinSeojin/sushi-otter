@@ -3,7 +3,8 @@
  *
  * A ring of RING slots turns one step clockwise or counter-clockwise per turn. Then every seated
  * otter whose order still needs the sushi on the plate in front of it eats it (one per otter per
- * turn, all at once). Then the inlet plate, if empty, is refilled from the visible kitchen queue.
+ * turn, all at once). Then each of the two kitchen hatches refills its plate, if empty, from its
+ * own visible queue.
  * A finished otter leaves and the next otter from the seeded order queue sits down.
  * The round ends when the turn budget runs out or all target orders are served.
  */
@@ -16,6 +17,8 @@ export interface Config {
   ring: number;
   seats: number[];
   inlet: number;
+  /** Second kitchen hatch on the far side of the belt (null = one kitchen). */
+  inlet2: number | null;
   turns: number;
   targetOrders: number;
   startFill: number;
@@ -28,6 +31,7 @@ export const DEFAULT_CONFIG: Config = {
   ring: 12,
   seats: [2, 5, 8, 11],
   inlet: 0,
+  inlet2: 6,
   turns: 40,
   targetOrders: 12,
   startFill: 8,
@@ -46,7 +50,7 @@ export type TurnEvent =
   | { kind: 'done'; seat: number; orderId: number; points: number }
   | { kind: 'leave'; seat: number; orderId: number }
   | { kind: 'arrive'; seat: number; order: Order }
-  | { kind: 'refill'; slot: number; sushi: Sushi }
+  | { kind: 'refill'; slot: number; sushi: Sushi; kitchen: 0 | 1 }
   | { kind: 'end'; allServed: boolean; bonus: number };
 
 export const POINTS = { eat: 10, order: 30, perItem: 10, unusedTurn: 5 };
@@ -57,6 +61,8 @@ export class Game {
   ring: (Sushi | null)[];
   seats: (Order | null)[];
   kitchen: Sushi[] = [];
+  /** Queue of the second kitchen (feeds cfg.inlet2). */
+  kitchen2: Sushi[] = [];
   orderQueue: Order[] = [];
   turnsLeft: number;
   served = 0;
@@ -85,12 +91,14 @@ export class Game {
         if (this.rng.float() < cfg.decoyRate) supply.push(this.rng.pick(SUSHI));
       }
     }
-    this.kitchen = supply;
     this.ring = new Array(cfg.ring).fill(null);
-    // start with some plates already on the belt, away from the seats
-    const free = [...Array(cfg.ring).keys()].filter((i) => !cfg.seats.includes(i) && i !== cfg.inlet);
+    // start with some plates already on the belt, away from the seats and hatches
+    const free = [...Array(cfg.ring).keys()].filter((i) => !cfg.seats.includes(i) && i !== cfg.inlet && i !== cfg.inlet2);
     this.rng.shuffle(free);
-    for (const i of free.slice(0, cfg.startFill)) this.ring[i] = this.kitchen.shift() ?? null;
+    for (const i of free.slice(0, cfg.startFill)) this.ring[i] = supply.shift() ?? null;
+    // the rest is dealt alternately to the two kitchens
+    if (cfg.inlet2 === null) this.kitchen = supply;
+    else supply.forEach((s, i) => (i % 2 === 0 ? this.kitchen : this.kitchen2).push(s));
   }
 
   private makeOrder(i: number): Order {
@@ -156,11 +164,12 @@ export class Game {
       this.seats[seat] = this.orderQueue.shift() ?? null;
       if (this.seats[seat]) ev.push({ kind: 'arrive', seat, order: this.seats[seat]! });
     });
-    // kitchen refills the inlet plate if it is empty
-    if (this.ring[this.cfg.inlet] === null && this.kitchen.length) {
-      const s = this.kitchen.shift()!;
-      this.ring[this.cfg.inlet] = s;
-      ev.push({ kind: 'refill', slot: this.cfg.inlet, sushi: s });
+    // each kitchen refills its hatch plate if it is empty
+    for (const [slot, q, k] of [[this.cfg.inlet, this.kitchen, 0], [this.cfg.inlet2, this.kitchen2, 1]] as const) {
+      if (slot === null || this.ring[slot] !== null || !q.length) continue;
+      const s = q.shift()!;
+      this.ring[slot] = s;
+      ev.push({ kind: 'refill', slot, sushi: s, kitchen: k });
     }
     if (this.served >= this.cfg.targetOrders) {
       this.over = true; this.allServed = true;
@@ -181,6 +190,7 @@ export class Game {
     g.ring = this.ring.slice();
     g.seats = this.seats.map((o) => o && { ...o, items: o.items.slice(), eaten: o.eaten.slice() });
     g.kitchen = this.kitchen.slice();
+    g.kitchen2 = this.kitchen2.slice();
     g.orderQueue = this.orderQueue.map((o) => ({ ...o, items: o.items.slice(), eaten: o.eaten.slice() }));
     g.score = { ...this.score };
     return g;

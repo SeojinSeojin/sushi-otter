@@ -7,6 +7,7 @@ function blank(seed = 1): Game {
   const g = new Game(seed);
   g.ring = new Array(12).fill(null);
   g.kitchen = [];
+  g.kitchen2 = [];
   return g;
 }
 
@@ -24,6 +25,7 @@ describe('ring', () => {
     const g = new Game(5);
     g.seats = [null, null, null, null];
     g.kitchen = [];
+    g.kitchen2 = [];
     const before = g.ring.slice();
     for (let i = 0; i < 12; i++) g.turn(-1);
     expect(g.ring).toEqual(before);
