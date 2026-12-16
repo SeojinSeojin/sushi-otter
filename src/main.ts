@@ -14,7 +14,7 @@ import { audio } from './engine/audio';
 import { Game, DEFAULT_CONFIG, SUSHI, type Order, type TurnEvent } from './game/rules';
 import { buildPlate, ICONS, SUSHI_INFO } from './game/sushiArt';
 import { lookahead } from './game/bots';
-import { buildOtter, type Otter } from './game/otter';
+import { buildOtter, setHappy, type Otter } from './game/otter';
 
 const CFG = DEFAULT_CONFIG;
 const N = CFG.ring;
@@ -149,7 +149,7 @@ for (const p of seatPos) {
 
 // ------------------------------------------------------------------ otters
 const otterFur = ['#8a5a3c', '#a06b45', '#7a5240', '#94603f'];
-const otterSlots: { root: THREE.Group; model: THREE.Object3D | null; otter: Otter; bob: number; mood: number; scale: number }[] = seatPos.map((p, i) => {
+const otterSlots: { root: THREE.Group; model: THREE.Object3D | null; otter: Otter; bob: number; mood: number; scale: number; joy: number; full: number }[] = seatPos.map((p, i) => {
   const root = new THREE.Group();
   root.position.copy(p).setY(0.2);
   root.rotation.y = Math.atan2(-p.x * 0.45, 1); // mostly face the viewer, turned a little toward the belt
@@ -159,7 +159,7 @@ const otterSlots: { root: THREE.Group; model: THREE.Object3D | null; otter: Otte
   const model = new THREE.Group();
   model.add(otter.root);
   root.add(model);
-  return { root, model, otter, bob: 0, mood: 0, scale: 1 };
+  return { root, model, otter, bob: 0, mood: 0, scale: 1, joy: 0, full: 0 };
 });
 
 // ------------------------------------------------------------------ game & views
@@ -169,6 +169,8 @@ let plates: (THREE.Group | null)[] = [];
 let kitchenPlates: THREE.Group[] = [];
 let kitchenPlates2: THREE.Group[] = [];
 let seedForRetry = 0;
+/** How often the safety net had to repair the belt view (the smoke test requires 0). */
+let beltFixes = 0;
 const bubbles: HTMLDivElement[] = [];
 for (let i = 0; i < CFG.seats.length; i++) {
   const b = document.createElement('div');
@@ -178,8 +180,13 @@ for (let i = 0; i < CFG.seats.length; i++) {
   bubbles.push(b);
 }
 
+/** What each bubble shows: follows the animation, not the already-finished turn. */
+let shown: (Order | null)[] = [];
+const copyOrder = (o: Order | null): Order | null => o && { ...o, items: o.items.slice(), eaten: o.eaten.slice() };
+function syncShown(): void { shown = game.seats.map(copyOrder); }
+
 function renderBubble(seat: number): void {
-  const o: Order | null = game.seats[seat];
+  const o: Order | null = shown[seat] ?? null;
   const b = bubbles[seat];
   if (!o) { b.classList.add('gone'); b.innerHTML = ''; return; }
   b.classList.remove('gone');
@@ -219,7 +226,8 @@ function newGame(seed = urlSeed() ?? randomSeed()): void {
     return p;
   });
   renderKitchen();
-  otterSlots.forEach((o, i) => { o.mood = 0; o.scale = game.seats[i] ? 1 : 0; o.model?.scale.setScalar(o.scale); });
+  syncShown();
+  otterSlots.forEach((o, i) => { o.mood = 0; o.joy = 0; o.full = 0; o.scale = game.seats[i] ? 1 : 0; o.model?.scale.setScalar(o.scale); });
   for (let i = 0; i < bubbles.length; i++) renderBubble(i);
   updateHud();
 }
@@ -237,6 +245,18 @@ function updateHud(): void {
   shell.setHint(game.over ? '' : game.turns === 0 ? 'Turn the belt so otters can grab what they ordered. Feed several at once for a bonus!' : '');
 }
 
+function hearts(at: THREE.Vector3, n: number, small = false): void {
+  for (let i = 0; i < n; i++) {
+    const p = stage.toScreen(at.clone().setY(1.7));
+    const el = document.createElement('div');
+    el.className = small ? 'heart small' : 'heart'; el.textContent = '♥';
+    el.style.left = `${p.x + (small ? 34 + i * 12 : (i - (n - 1) / 2) * 22)}px`; el.style.top = `${p.y}px`;
+    el.style.animationDelay = `${i * 70}ms`;
+    popLayer.appendChild(el);
+    setTimeout(() => el.remove(), 1300 + i * 70);
+  }
+}
+
 function pop(at: THREE.Vector3, text: string, big = false): void {
   const p = stage.toScreen(at);
   const el = document.createElement('div');
@@ -249,8 +269,11 @@ function pop(at: THREE.Vector3, text: string, big = false): void {
 async function doTurn(dir: 1 | -1): Promise<void> {
   if (busy || game.over || shell.modalOpen) return;
   busy = true;
+  syncShown();
   const events = game.turn(dir);
   await play(events);
+  syncShown();
+  for (let i = 0; i < bubbles.length; i++) renderBubble(i);
   busy = false;
   updateHud();
   if (game.over) endGame();
@@ -298,7 +321,11 @@ async function eatPlates(eats: TurnEvent[]): Promise<void> {
     o.bob = 1;
     fx.burst(to, { count: 6, colors: [SUSHI_INFO[e.sushi].rim, '#fff3c8'], speed: 1.4, up: 2, size: 0.1, life: 0.5 });
     pop(to.clone().setY(2), `+10`);
+    const so = shown[e.seat];
+    if (so) { const k = Game.needs(so, e.sushi); if (k >= 0) so.eaten[k] = true; }
     renderBubble(e.seat);
+    o.joy = 1;
+    hearts(o.root.position, 2, true);
   }));
 }
 
@@ -318,8 +345,12 @@ async function playRest(events: TurnEvent[]): Promise<void> {
       if (e.kind === 'done') {
         audio.chime(5, 2); audio.chirp(1.2, 3);
         fx.burst(o.root.position.clone().setY(1.6), { count: 14, colors: ['#f7a6b5', '#ffd27a', '#fff'], speed: 2, up: 3.5, size: 0.14, shape: 'star', life: 0.9 });
-        pop(o.root.position.clone().setY(2.4), `Full! +${e.points}`, true);
-        await tweens.add(0.5, (k) => { if (o.model) o.model.rotation.y = k * Math.PI * 2; o.bob = Math.sin(k * Math.PI) * 2; });
+        bubbles[e.seat].classList.remove('hurry');
+        bubbles[e.seat].innerHTML = `<div class="full-msg">So full! <b>+${e.points}</b></div>`;
+        hearts(o.root.position, 5);
+        o.joy = 1;
+        await tweens.add(0.45, (k) => { o.full = k; }, { ease: ease.outBack });
+        await tweens.wait(tweens.reduced ? 0.1 : 0.7);
       } else {
         audio.invalid();
         shell.toast('An otter got tired of waiting');
@@ -327,18 +358,19 @@ async function playRest(events: TurnEvent[]): Promise<void> {
         await tweens.wait(0.35);
       }
       await tweens.add(0.3, (k) => { o.scale = 1 - k; o.model?.scale.setScalar(o.scale); });
-      o.mood = 0;
+      o.mood = 0; o.full = 0; o.joy = 0;
       if (o.model) o.model.rotation.y = 0;
     }));
   }
   for (const e of events) {
     if (e.kind === 'arrive') {
       const o = otterSlots[e.seat];
+      shown[e.seat] = { ...e.order, items: e.order.items.slice(), eaten: e.order.items.map(() => false) };
       renderBubble(e.seat);
       audio.chirp(1, 2);
       tweens.add(0.35, (k) => { o.scale = k; o.model?.scale.setScalar(k); }, { ease: ease.outBack });
     } else if (e.kind === 'done' || e.kind === 'leave') {
-      if (!game.seats[e.seat]) renderBubble(e.seat);
+      if (!game.seats[e.seat]) { shown[e.seat] = null; renderBubble(e.seat); }
     }
   }
   const late = events.filter((x) => x.kind === 'eat' && x.late);
@@ -354,8 +386,16 @@ async function playRest(events: TurnEvent[]): Promise<void> {
     plates[e.slot] = p;
     p.position.copy(to);
     audio.tap(1.1);
-    renderKitchen();
   }
+  renderKitchen();
+  // safety net: the belt on screen must always match the rules
+  game.ring.forEach((t, i) => {
+    if (((plates[i]?.userData.type as string | undefined) ?? null) === t) return;
+    beltFixes++;
+    if (plates[i]) beltGroup.remove(plates[i]!);
+    plates[i] = t ? buildPlate(t) : null;
+    if (plates[i]) { plates[i]!.position.copy(slotPos(i)).setY(0.06); beltGroup.add(plates[i]!); }
+  });
   // patience dots changed for everyone
   for (let i = 0; i < bubbles.length; i++) renderBubble(i);
 }
@@ -421,6 +461,9 @@ exposeTestHook({
     preview: { cw: game.preview(1), ccw: game.preview(-1) }, seed: game.seed, modal: shell.modalOpen,
   }),
   suggest: () => lookahead(game, 5),
+  /** Belt slots whose 3D plate differs from the rules' ring (should always be empty). */
+  beltFixes: () => beltFixes,
+  beltMismatch: () => game.ring.map((t, i) => ((plates[i]?.userData.type as string | undefined) ?? null) === t ? -1 : i).filter((i) => i >= 0),
 });
 
 // ------------------------------------------------------------------ loop
@@ -436,9 +479,20 @@ runLoop((dt, time) => {
     const idle = tweens.reduced ? 0 : Math.sin(time * 2 + i) * 0.03;
     o.model.position.y = Math.abs(Math.sin(o.bob * Math.PI)) * 0.25 * Math.min(1, o.bob);
     o.model.scale.set(o.scale * (1 + idle * 0.5), o.scale * (1 - idle + 0.08 * o.bob), o.scale * (1 + idle * 0.5));
-    o.model.rotation.x = o.mood * 0.4;
-    o.otter.head.rotation.z = tweens.reduced ? 0 : Math.sin(time * 1.3 + i * 2) * 0.08;
-    o.otter.paws.forEach((pw, k) => { pw.position.y = 0.86 + o.bob * 0.15 * (k ? 1 : 0.7); });
+    o.joy = Math.max(0, o.joy - dt * 0.9);
+    const still = tweens.reduced ? 0 : 1;
+    o.otter.head.rotation.z = still * (Math.sin(time * 1.3 + i * 2) * 0.08 + Math.sin(time * 18) * 0.12 * o.joy);
+    setHappy(o.otter, o.joy > 0.15 || o.full > 0.1);
+    o.otter.cheeks.forEach((c) => c.scale.setScalar(1 + 0.7 * Math.max(o.joy, o.full)));
+    // a round, full tummy that the otter pats
+    o.otter.belly.scale.set(1 + 0.45 * o.full, 1.2 + 0.25 * o.full, 0.6 + 0.6 * o.full);
+    o.otter.body.scale.set(1 + 0.2 * o.full, 1, 0.92 + 0.2 * o.full);
+    if (o.model) o.model.rotation.x = o.mood * 0.4 - 0.22 * o.full;
+    o.otter.paws.forEach((pw, k) => {
+      const pat = still * Math.abs(Math.sin(time * 9 + k * 1.6)) * 0.06 * o.full;
+      pw.position.y = 0.86 + o.bob * 0.15 * (k ? 1 : 0.7) - 0.28 * o.full + pat;
+      pw.position.z = 0.36 + 0.14 * o.full;
+    });
     // bubble above the otter's head
     tmp.copy(o.root.position).setY(2.6);
     const p = stage.toScreen(tmp);

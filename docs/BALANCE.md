@@ -49,3 +49,8 @@ Bug fixed at the same time: an otter who sat down with a wanted plate already in
 | lookahead | 3813 | 28.8 | 60.4 [50 / 62 / 67] |
 
 Planning (lookahead) serves about 3.5× as many otters as random play and scores about 22% more than spinning one way.
+
+### v4.1 view fixes
+- Belt desync (the "otter ate sushi that isn't in its bubble" report): with two kitchens, the view redrew both kitchen queues after the first refill, so the second kitchen slid its *next* plate onto the belt. The belt on screen then disagreed with the rules. Kitchens are now redrawn once after all refills. A safety net rebuilds any mismatched plate, and the smoke test checks the belt against the rules after every turn and requires zero repairs.
+- Bubbles follow the animation: a finishing otter's bubble no longer switches to the next otter's order while it is still eating.
+- Happier otters: closed ^ ^ eyes, rosy cheeks, a head wiggle and hearts on every bite. A finished otter gets a round full tummy, leans back, pats it, and its bubble says "So full!".

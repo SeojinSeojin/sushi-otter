@@ -31,3 +31,12 @@
 @keyframes rise { from { opacity: 0; transform: translate(-50%, -20%) scale(0.7); } 20% { opacity: 1; transform: translate(-50%, -60%) scale(1.1); } to { opacity: 0; transform: translate(-50%, -170%) scale(1); } }
 @media (max-width: 620px) { .dirs .btn { min-width: 112px; padding: 7px 14px 5px; } .bubble .it { width: 24px; height: 24px; } .bubble .it svg { width: 21px; height: 21px; } .bubble .it.done::after { top: 6px; left: 6px; } }
 #stat-hungry.danger .value { color: #d0563f; }
+
+.heart { position: absolute; color: #f07a92; font-size: 22px; transform: translate(-50%, -50%); pointer-events: none;
+  text-shadow: 0 1px 0 #fff; animation: heartUp 1.2s ease-out both; }
+@keyframes heartUp { 0% { opacity: 0; transform: translate(-50%, -20%) scale(.4); } 20% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -260%) scale(.9); } }
+@media (prefers-reduced-motion: reduce) { .heart { animation-duration: .6s; } }
+.full-msg { font-weight: 800; color: #d35d74; font-size: 17px; padding: 2px 6px; white-space: nowrap; }
+.full-msg b { color: #6a4a3a; font-size: 14px; }
+.heart.small { font-size: 15px; }

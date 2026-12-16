@@ -69,6 +69,7 @@ export function buildSushi(type: Sushi): THREE.Group {
 /** A colour-rimmed plate carrying one piece of sushi. */
 export function buildPlate(type: Sushi): THREE.Group {
   const g = new THREE.Group();
+  g.userData.type = type;
   const plate = new THREE.Mesh(G.plate, M.plate);
   plate.position.y = 0.04; plate.receiveShadow = true; plate.castShadow = true;
   g.add(plate);

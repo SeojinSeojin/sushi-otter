@@ -30,7 +30,7 @@ export async function play({ page, base, shot, check, state, mobile }) {
   check(mobile ? 'swipe turns the belt' : 'arrow key turns the belt', s.turns === 1, `turns=${s.turns}`);
 
   // play a stretch with the planner's choice, pressing the real buttons
-  let ate = false, together = false, turns = 0;
+  let ate = false, together = false, turns = 0, fullShot = false;
   while (!(await state()).over && turns < 30) {
     const before = await state();
     const d = await page.evaluate(() => window.__game.suggest());
@@ -38,9 +38,12 @@ export async function play({ page, base, shot, check, state, mobile }) {
     await page.waitForTimeout(50);
     await settle(page);
     const after = await state();
+    const mm = await page.evaluate(() => window.__game.beltMismatch());
+    if (mm.length && !globalThis.__mmReported) { globalThis.__mmReported = true; check('belt on screen matches the rules', false, `turn ${after.turns}: slots ${mm}`); }
     if (after.score > before.score) ate = true;
     const eatenBefore = before.seats.reduce((n, o) => n + (o ? o.eaten.filter(Boolean).length : 0), 0);
     if (after.score - before.score >= 50) together = true;
+    if (after.served > before.served && !fullShot) fullShot = true;
     turns++;
     if (turns === 6) await shot('03-midround');
     if (turns === 14) await shot('04-later');
@@ -56,9 +59,12 @@ export async function play({ page, base, shot, check, state, mobile }) {
     await page.waitForTimeout(30);
     await settle(page);
     spins++;
+    const mm2 = await page.evaluate(() => window.__game.beltMismatch());
+    if (mm2.length) check('belt on screen matches the rules (spinning)', false, `slots ${mm2}`);
     if (!dangerShot && (await state()).missed === 8) { dangerShot = true; await shot('04b-hungry'); }
   }
   s = await state();
+  check('the belt on screen never needed repairing', (await page.evaluate(() => window.__game.beltFixes())) === 0);
   check('the round ends when 10 otters have left hungry', s.over && s.missed === 10, `missed=${s.missed} turns=${s.turns}`);
   void together;
   await page.waitForSelector('#btn-retry', { timeout: 6000 });
