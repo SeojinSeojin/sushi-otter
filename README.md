@@ -9,7 +9,7 @@
 </p>
 
 
-A cozy turn-based puzzle at a conveyor-belt sushi bar. Turn the belt one step left or right. After each turn, every otter grabs a plate it ordered if that plate has stopped in front of it. Feed several otters on the same turn for a big bonus.
+A cozy turn-based puzzle at a conveyor-belt sushi bar. Turn the belt one step left or right. After each turn, every otter grabs a plate it ordered if that plate has stopped on its spot (the ring in the otter's colour). Feed several otters on the same turn for a big bonus.
 
 **Rule in one sentence:** turn the belt so the plates each otter ordered stop in front of it. Serve as many otters as you can; the shop closes when 10 otters have left hungry.
 

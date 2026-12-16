@@ -33,13 +33,13 @@ export interface Config {
 }
 export const DEFAULT_CONFIG: Config = {
   ring: 12,
-  seats: [2, 5, 8, 11],
+  seats: [2, 4, 8, 10],
   inlet: 0,
   inlet2: 6,
   maxMissed: 10,
   startFill: 8,
   decoyRate: 0.12,
-  patience: 8,
+  patience: 9,
   patiencePerBite: 2,
   rampEvery: 8,
   patienceMin: 4,

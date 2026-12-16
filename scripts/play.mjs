@@ -83,6 +83,7 @@ export async function play({ page, base, shot, check, state, mobile }) {
   check('counter-clockwise turns are counted', (await state()).turns === 3);
   await page.click('#btn-help');
   await page.waitForSelector('#play');
+  await page.waitForTimeout(600); // let the card finish fading in
   await shot('06-help');
   await page.click('#play');
   await page.click('#btn-restart');

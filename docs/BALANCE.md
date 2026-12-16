@@ -54,3 +54,15 @@ Planning (lookahead) serves about 3.5× as many otters as random play and scores
 - Belt desync (the "otter ate sushi that isn't in its bubble" report): with two kitchens, the view redrew both kitchen queues after the first refill, so the second kitchen slid its *next* plate onto the belt. The belt on screen then disagreed with the rules. Kitchens are now redrawn once after all refills. A safety net rebuilds any mismatched plate, and the smoke test checks the belt against the rules after every turn and requires zero repairs.
 - Bubbles follow the animation: a finishing otter's bubble no longer switches to the next otter's order while it is still eating.
 - Happier otters: closed ^ ^ eyes, rosy cheeks, a head wiggle and hearts on every bite. A finished otter gets a round full tummy, leans back, pats it, and its bubble says "So full!".
+
+## v5: new seating (current)
+Playtest: otters sitting right next to a kitchen felt odd, plates overlapped, and it was unclear which belt spot belonged to which otter. Seats moved from slots 2/5/8/11 to 2/4/8/10, so every otter is two slots from a kitchen and the layout is symmetric. The belt radius grew from 3.6 to 4.2 and plates shrank to 88% of their size. Each otter has its own colour on its cushion, a placemat with an arrow, a ring around its belt spot, and its bubble border.
+A property test (300 random rounds) confirms that no otter ever leaves a wanted plate in front of it, so the "didn't eat" reports were about which spot looked like the otter's. The rings now show this.
+The new spacing is a little harder, so starting patience went from 8 to 9.
+
+| Strategy | Mean score | Served | Turns [min / median / max] |
+|---|---:|---:|---|
+| random | 818 | 5.6 | 40.1 [31 / 41 / 49] |
+| clockwise | 3532 | 28.4 | 64.7 [56 / 65 / 79] |
+| greedy | 2677 | 22.1 | 59.3 [47 / 58 / 78] |
+| lookahead | 4198 | 32.3 | 71.1 [56 / 72 / 84] |

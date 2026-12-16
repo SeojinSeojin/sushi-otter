@@ -22,3 +22,8 @@ Known issues / unverified:
 - Endless shift: no turn limit; the shop closes when 10 otters have left hungry (HUD: Served, Hungry n/10). Patience ramps down as more otters are served.
 - Bug fix: an otter seated facing a plate it wanted never ate it; now it eats immediately.
 - Two kitchens (v3). Tests: 13 pass; smoke covers careful play then spinning until 10 hungry.
+
+## v5 (after playtest)
+- Seats at slots 2/4/8/10 (none beside a kitchen); bigger belt and smaller plates (no overlap); colour-coded spot rings, placemats, cushions and bubbles; starting patience 9.
+- Happier otters on every bite (^ ^ eyes, open smile, cheering paws, hearts, 'Yum!'), and a round full tummy with a 'So full!' bubble when an order is done.
+- Property test: no otter ever leaves a wanted plate on its spot.

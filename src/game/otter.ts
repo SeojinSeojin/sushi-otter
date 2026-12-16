@@ -10,12 +10,15 @@ export interface Otter {
   belly: THREE.Mesh; cheeks: THREE.Mesh[];
   /** open dot eyes (with shines) and happy closed ^ ^ eyes; toggle with setHappy */
   eyes: THREE.Mesh[]; happyEyes: THREE.Mesh[];
+  /** a wide open smile, shown when happy */
+  smile: THREE.Mesh;
 }
-const happyGeo = new THREE.TorusGeometry(0.055, 0.016, 6, 14, Math.PI);
+const happyGeo = new THREE.TorusGeometry(0.07, 0.02, 6, 14, Math.PI);
 /** Swap between open eyes and happy closed ^ ^ eyes. */
 export function setHappy(o: Otter, happy: boolean): void {
   for (const e of o.eyes) e.visible = !happy;
   for (const e of o.happyEyes) e.visible = happy;
+  o.smile.visible = happy;
 }
 
 export function buildOtter(fur: string, face = '#f3e2c8'): Otter {
@@ -62,6 +65,10 @@ export function buildOtter(fur: string, face = '#f3e2c8'): Otter {
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), noseM);
   nose.position.set(0, -0.06, 0.45); nose.scale.set(1.3, 0.8, 0.9);
   head.add(nose);
+  // happy open mouth: a little pink half-disc under the nose
+  const smile = new THREE.Mesh(new THREE.CircleGeometry(0.085, 16, Math.PI, Math.PI), new THREE.MeshBasicMaterial({ color: '#c8505e' }));
+  smile.position.set(0, -0.15, 0.405); smile.rotation.x = -0.25; smile.visible = false;
+  head.add(smile);
   const paws: THREE.Object3D[] = [];
   for (const s of [-1, 1]) {
     const paw = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), furM);
@@ -75,5 +82,5 @@ export function buildOtter(fur: string, face = '#f3e2c8'): Otter {
   const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.5, 4, 8), furM);
   tail.position.set(0.15, 0.18, -0.45); tail.rotation.set(Math.PI / 2.4, 0, 0.4);
   root.add(tail);
-  return { root, head, paws, body, belly, cheeks, eyes, happyEyes };
+  return { root, head, paws, body, belly, cheeks, eyes, happyEyes, smile };
 }

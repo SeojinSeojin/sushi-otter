@@ -18,7 +18,9 @@ import { buildOtter, setHappy, type Otter } from './game/otter';
 
 const CFG = DEFAULT_CONFIG;
 const N = CFG.ring;
-const R = 3.6;
+const R = 4.2;
+/** Each otter's colour: cushion, placemat, belt-spot frame and bubble border. */
+const SEAT_COLORS = ['#e9849a', '#6fa8dc', '#7cc07a', '#e9b44c'];
 const STEP = (Math.PI * 2) / N;
 
 // ------------------------------------------------------------------ shell & stage
@@ -54,7 +56,7 @@ const insetsFor = () => { stage.insets.bottom = 128; stage.insets.left = stage.i
 insetsFor();
 stage.onResize(() => insetsFor());
 // leave room above the top otters for their order bubbles
-stage.setFocus(new THREE.Box3(new THREE.Vector3(-6.4, 0, -7.0), new THREE.Vector3(6.4, 2.6, 6.6)));
+stage.setFocus(new THREE.Box3(new THREE.Vector3(-7.0, 0, -7.6), new THREE.Vector3(7.0, 2.6, 7.4)));
 const tweens = new Tweens();
 const fx = new Particles(stage.scene);
 const applyMotion = (r: boolean) => { tweens.reduced = r; fx.reduced = r; };
@@ -67,10 +69,10 @@ const mat = (c: string, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, 
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), mat('#e9d7c1', 1));
 floor.rotation.x = -Math.PI / 2; floor.position.y = -0.6; floor.receiveShadow = true;
 stage.scene.add(floor);
-const counter = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.3, 0.5, 64), mat('#c99a6b'));
+const counter = new THREE.Mesh(new THREE.CylinderGeometry(7.9, 8.0, 0.5, 64), mat('#c99a6b'));
 counter.position.y = -0.25; counter.receiveShadow = true;
 stage.scene.add(counter);
-const counterTop = new THREE.Mesh(new THREE.TorusGeometry(7.2, 0.12, 8, 64), mat('#b07f50'));
+const counterTop = new THREE.Mesh(new THREE.TorusGeometry(7.9, 0.12, 8, 64), mat('#b07f50'));
 counterTop.rotation.x = Math.PI / 2; counterTop.position.y = 0;
 stage.scene.add(counterTop);
 // belt
@@ -139,20 +141,41 @@ stage.scene.add(kitchen2);
 const kitchenSlots2 = [-1.1, 0, 1.1].map((x) => new THREE.Vector3(x, 0.3, R + 1.9));
 
 // seats: cushions + otters
-const seatPos = CFG.seats.map((s) => slotPos(s, R + 1.72));
-for (const p of seatPos) {
-  const cushion = new THREE.Mesh(new RoundedBoxGeometry(1.25, 0.2, 1.25, 3, 0.08), mat('#c96a5a', 1));
+const spotFrames: THREE.Mesh[] = [];
+const seatPos = CFG.seats.map((s) => slotPos(s, R + 2.05));
+CFG.seats.forEach((slot, i) => {
+  const p = seatPos[i];
+  const color = SEAT_COLORS[i];
+  const cushion = new THREE.Mesh(new RoundedBoxGeometry(1.25, 0.2, 1.25, 3, 0.08), mat(color, 1));
   cushion.position.copy(p).setY(0.1); cushion.rotation.y = Math.atan2(p.x, p.z);
   cushion.receiveShadow = true; cushion.castShadow = true;
   stage.scene.add(cushion);
-}
+  // this otter's spot on the belt: a coloured frame around the slot (it stays put while the belt turns)
+  const frame = new THREE.Mesh(new THREE.RingGeometry(0.66, 0.8, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 }));
+  frame.rotation.x = -Math.PI / 2;
+  frame.position.copy(slotPos(slot)).setY(0.055);
+  stage.scene.add(frame);
+  spotFrames.push(frame);
+  // a placemat with chopsticks on the counter, joining the otter to its spot
+  const mid = slotPos(slot, R + 1.05);
+  const matMesh = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.05, 0.5, 2, 0.04), mat(color, 0.9));
+  matMesh.position.copy(mid).setY(0.03); matMesh.rotation.y = -slot * STEP;
+  matMesh.receiveShadow = true;
+  stage.scene.add(matMesh);
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 3), mat('#fffaf0', 0.8));
+  arrow.rotation.set(Math.PI / 2, 0, 0); // point along -z, then turn toward the belt centre
+  const holder = new THREE.Group(); holder.add(arrow);
+  holder.position.copy(mid).setY(0.1); holder.rotation.y = Math.PI - slot * STEP;
+  arrow.scale.set(1, 1, 0.35);
+  stage.scene.add(holder);
+});
 
 // ------------------------------------------------------------------ otters
 const otterFur = ['#8a5a3c', '#a06b45', '#7a5240', '#94603f'];
 const otterSlots: { root: THREE.Group; model: THREE.Object3D | null; otter: Otter; bob: number; mood: number; scale: number; joy: number; full: number }[] = seatPos.map((p, i) => {
   const root = new THREE.Group();
   root.position.copy(p).setY(0.2);
-  root.rotation.y = Math.atan2(-p.x * 0.45, 1); // mostly face the viewer, turned a little toward the belt
+  root.rotation.y = -Math.sign(p.x) * 0.7; // face the viewer, turned toward its spot on the belt
   stage.scene.add(root);
   const otter = buildOtter(otterFur[i]);
   otter.root.scale.setScalar(1.4);
@@ -176,6 +199,7 @@ for (let i = 0; i < CFG.seats.length; i++) {
   const b = document.createElement('div');
   b.className = 'bubble';
   b.id = `bubble-${i}`;
+  b.style.setProperty('--seat', SEAT_COLORS[i]);
   bubbleLayer.appendChild(b);
   bubbles.push(b);
 }
@@ -245,12 +269,14 @@ function updateHud(): void {
   shell.setHint(game.over ? '' : game.turns === 0 ? 'Turn the belt so otters can grab what they ordered. Feed several at once for a bonus!' : '');
 }
 
+const YUM = ['Yum! +10', 'Mmm! +10', 'Tasty! +10'];
+
 function hearts(at: THREE.Vector3, n: number, small = false): void {
   for (let i = 0; i < n; i++) {
     const p = stage.toScreen(at.clone().setY(1.7));
     const el = document.createElement('div');
     el.className = small ? 'heart small' : 'heart'; el.textContent = '♥';
-    el.style.left = `${p.x + (small ? 34 + i * 12 : (i - (n - 1) / 2) * 22)}px`; el.style.top = `${p.y}px`;
+    el.style.left = `${p.x + (small ? Math.sign(at.x || 1) * (40 + i * 13) : (i - (n - 1) / 2) * 22)}px`; el.style.top = `${p.y}px`;
     el.style.animationDelay = `${i * 70}ms`;
     popLayer.appendChild(el);
     setTimeout(() => el.remove(), 1300 + i * 70);
@@ -320,12 +346,14 @@ async function eatPlates(eats: TurnEvent[]): Promise<void> {
     audio.pop(1 + e.seat * 0.12);
     o.bob = 1;
     fx.burst(to, { count: 6, colors: [SUSHI_INFO[e.sushi].rim, '#fff3c8'], speed: 1.4, up: 2, size: 0.1, life: 0.5 });
-    pop(to.clone().setY(2), `+10`);
+    pop(from.clone().setY(0.9), YUM[(e.seat + game.turns) % YUM.length]);
     const so = shown[e.seat];
     if (so) { const k = Game.needs(so, e.sushi); if (k >= 0) so.eaten[k] = true; }
     renderBubble(e.seat);
     o.joy = 1;
-    hearts(o.root.position, 2, true);
+    o.bob = 1.6;
+    hearts(o.root.position, 3, true);
+    audio.chirp(1.3 + e.seat * 0.1, 2);
   }));
 }
 
@@ -423,7 +451,7 @@ function endGame(): void {
 
 function showRules(first: boolean): void {
   shell.card(`<h2>Sushi Otter</h2>
-    <p>Turn the sushi belt left or right. Every otter grabs a plate it ordered when that plate stops in front of it.</p>
+    <p>Turn the sushi belt left or right. Every otter grabs a plate it ordered when that plate stops on its spot: the ring in the otter's colour.</p>
     <div class="legend">${SUSHI.map((t) => `<span>${ICONS[t]}${SUSHI_INFO[t].name}</span>`).join('')}</div>
     <ul>
       <li>Two kitchens (back and front) put a new plate on the belt whenever their spot is empty.</li>
@@ -479,9 +507,10 @@ runLoop((dt, time) => {
     const idle = tweens.reduced ? 0 : Math.sin(time * 2 + i) * 0.03;
     o.model.position.y = Math.abs(Math.sin(o.bob * Math.PI)) * 0.25 * Math.min(1, o.bob);
     o.model.scale.set(o.scale * (1 + idle * 0.5), o.scale * (1 - idle + 0.08 * o.bob), o.scale * (1 + idle * 0.5));
-    o.joy = Math.max(0, o.joy - dt * 0.9);
+    o.joy = Math.max(0, o.joy - dt * 0.6);
     const still = tweens.reduced ? 0 : 1;
-    o.otter.head.rotation.z = still * (Math.sin(time * 1.3 + i * 2) * 0.08 + Math.sin(time * 18) * 0.12 * o.joy);
+    o.otter.head.rotation.z = still * (Math.sin(time * 1.3 + i * 2) * 0.08 + Math.sin(time * 14) * 0.14 * o.joy);
+    o.otter.head.rotation.x = -0.35 * Math.max(o.joy, o.full); // look up at the viewer, beaming
     setHappy(o.otter, o.joy > 0.15 || o.full > 0.1);
     o.otter.cheeks.forEach((c) => c.scale.setScalar(1 + 0.7 * Math.max(o.joy, o.full)));
     // a round, full tummy that the otter pats
@@ -490,7 +519,9 @@ runLoop((dt, time) => {
     if (o.model) o.model.rotation.x = o.mood * 0.4 - 0.22 * o.full;
     o.otter.paws.forEach((pw, k) => {
       const pat = still * Math.abs(Math.sin(time * 9 + k * 1.6)) * 0.06 * o.full;
-      pw.position.y = 0.86 + o.bob * 0.15 * (k ? 1 : 0.7) - 0.28 * o.full + pat;
+      const cheer = still * o.joy * (0.3 + Math.abs(Math.sin(time * 12 + k * 1.4)) * 0.12);
+      pw.position.y = 0.86 + o.bob * 0.15 * (k ? 1 : 0.7) - 0.28 * o.full * (1 - o.joy) + pat + cheer;
+      pw.position.x = (k ? 1 : -1) * (0.17 + 0.12 * o.joy);
       pw.position.z = 0.36 + 0.14 * o.full;
     });
     // bubble above the otter's head

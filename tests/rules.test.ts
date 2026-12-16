@@ -11,6 +11,17 @@ function blank(seed = 1): Game {
   return g;
 }
 
+describe('layout', () => {
+  it('no otter sits right next to a kitchen hatch', () => {
+    const { seats, inlet, inlet2, ring } = DEFAULT_CONFIG;
+    for (const s of seats) for (const k of [inlet, inlet2]) {
+      if (k === null) continue;
+      const d = Math.min(Game.wrap(s - k, ring), Game.wrap(k - s, ring));
+      expect(d).toBeGreaterThanOrEqual(2);
+    }
+  });
+});
+
 describe('ring', () => {
   it('rotates with circular indexing in both directions', () => {
     const g = blank();
@@ -36,8 +47,8 @@ describe('serving', () => {
   it('every otter eats a needed sushi in front of it at the same time, and gets a together bonus', () => {
     const g = blank();
     g.seats = [order(1, ['onigiri', 'maki']), order(2, ['salmon', 'salmon']), order(3, ['tamago', 'onigiri']), null];
-    // seats at slots 2,5,8 — put plates one step before so a clockwise turn delivers them
-    g.ring[1] = 'onigiri'; g.ring[4] = 'salmon'; g.ring[7] = 'maki';
+    // seats at slots 2,4,8 — put plates one step before so a clockwise turn delivers them
+    g.ring[1] = 'onigiri'; g.ring[3] = 'salmon'; g.ring[7] = 'maki';
     const ev = g.turn(1);
     const eats = ev.filter((e) => e.kind === 'eat');
     expect(eats.length).toBe(2); // otter 3 doesn't want maki
