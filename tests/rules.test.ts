@@ -99,24 +99,39 @@ describe('patience', () => {
 });
 
 describe('round end', () => {
-  it('ends when the turn budget runs out or every otter has been and gone', () => {
+  it('ends only when maxMissed otters have left hungry, never by turn count', () => {
     const g = new Game(3);
-    let n = 0;
-    while (!g.over) { g.turn(1); n++; }
-    expect(n).toBeLessThanOrEqual(DEFAULT_CONFIG.turns);
-    expect(g.turnsLeft === 0 || g.served === DEFAULT_CONFIG.targetOrders).toBe(true);
+    while (!g.over && g.turns < 2000) g.turn(1);
+    expect(g.over).toBe(true);
+    expect(g.missed).toBe(DEFAULT_CONFIG.maxMissed);
     expect(g.turn(1)).toEqual([]);
   });
-  it('serving every order early ends the round with a bonus for unused turns', () => {
+  it('the order queue and kitchens never run dry', () => {
+    const g = new Game(9);
+    for (let i = 0; i < 300 && !g.over; i++) {
+      g.turn(i % 3 ? 1 : -1);
+      expect(g.seats.filter(Boolean).length + g.missed).toBeGreaterThan(0);
+      expect(g.kitchen.length + g.kitchen2.length + g.ring.filter(Boolean).length).toBeGreaterThan(0);
+    }
+  });
+  it('the late snack: an arriving otter grabs the plate parked at its seat', () => {
     const g = blank();
-    g.served = DEFAULT_CONFIG.targetOrders - 1;
-    g.missed = 0;
-    g.orderQueue = [];
     g.seats = [order(1, ['onigiri']), null, null, null];
-    g.ring[1] = 'onigiri';
+    g.seats[0]!.patience = 1; // leaves this turn
+    g.orderQueue = [order(2, ['maki', 'salmon'])];
+    g.ring[1] = 'maki'; // moves in front of seat 0; otter 1 doesn't want it, leaves; otter 2 wants it
     const ev = g.turn(1);
-    expect(g.over && g.allServed).toBe(true);
-    expect(ev.some((e) => e.kind === 'end' && e.bonus === (DEFAULT_CONFIG.turns - 1) * POINTS.unusedTurn)).toBe(true);
+    expect(ev.some((e) => e.kind === 'eat' && e.late && e.orderId === 2)).toBe(true);
+    expect(g.seats[0]!.eaten).toEqual([true, false]);
+    expect(g.ring[2]).toBe(null);
+  });
+  it('patience shrinks as more otters are served', () => {
+    const g = new Game(1);
+    expect(g.patienceNow()).toBe(DEFAULT_CONFIG.patience);
+    g.served = DEFAULT_CONFIG.rampEvery * 2;
+    expect(g.patienceNow()).toBe(DEFAULT_CONFIG.patience - 2);
+    g.served = 999;
+    expect(g.patienceNow()).toBe(DEFAULT_CONFIG.patienceMin);
   });
   it('same seed replays identically', () => {
     const a = playOut(42, 'random'), b = playOut(42, 'random');

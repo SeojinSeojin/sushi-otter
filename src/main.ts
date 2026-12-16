@@ -24,8 +24,8 @@ const STEP = (Math.PI * 2) / N;
 // ------------------------------------------------------------------ shell & stage
 const shell = new Shell({ title: 'Sushi Otter', ns: 'sushi-otter' });
 shell.stat('score', 'Score', 0);
-shell.stat('turns', 'Turns', CFG.turns);
-shell.stat('served', 'Served', `0/${CFG.targetOrders}`);
+shell.stat('served', 'Served', 0);
+shell.stat('hungry', 'Hungry', `0/${CFG.maxMissed}`);
 shell.stat('best', 'Best', shell.store.get('best', 0));
 
 const dirs = document.createElement('div');
@@ -226,14 +226,15 @@ function newGame(seed = urlSeed() ?? randomSeed()): void {
 
 function updateHud(): void {
   shell.stat('score', 'Score', game.score.total);
-  shell.stat('turns', 'Turns', game.turnsLeft);
-  shell.stat('served', 'Served', `${game.served}/${CFG.targetOrders}`);
+  shell.stat('served', 'Served', game.served);
+  shell.stat('hungry', 'Hungry', `${game.missed}/${CFG.maxMissed}`);
+  document.getElementById('stat-hungry')?.classList.toggle('danger', game.missed >= CFG.maxMissed - 2);
   const cw = game.preview(1), ccw = game.preview(-1);
   const label = (n: number) => (n > 0 ? `${n} bite${n > 1 ? 's' : ''}` : '');
   const pc = document.getElementById('pv-cw')!, pa = document.getElementById('pv-ccw')!;
   pc.textContent = label(cw); pc.classList.toggle('good', cw > 0);
   pa.textContent = label(ccw); pa.classList.toggle('good', ccw > 0);
-  shell.setHint(game.over ? '' : game.turnsLeft === CFG.turns ? 'Turn the belt so otters can grab what they ordered. Feed several at once for a bonus!' : '');
+  shell.setHint(game.over ? '' : game.turns === 0 ? 'Turn the belt so otters can grab what they ordered. Feed several at once for a bonus!' : '');
 }
 
 function pop(at: THREE.Vector3, text: string, big = false): void {
@@ -256,6 +257,11 @@ async function doTurn(dir: 1 | -1): Promise<void> {
 }
 
 async function play(events: TurnEvent[]): Promise<void> {
+  await playRotate(events);
+  await playRest(events);
+}
+
+async function playRotate(events: TurnEvent[]): Promise<void> {
   for (const e of events.filter((x) => x.kind === 'rotate')) {
     if (e.kind !== 'rotate') continue;
     audio.swish();
@@ -268,7 +274,10 @@ async function play(events: TurnEvent[]): Promise<void> {
     audio.tap(0.7);
   }
   // simultaneous eating
-  const eats = events.filter((x) => x.kind === 'eat');
+  await eatPlates(events.filter((x) => x.kind === 'eat' && !x.late));
+}
+
+async function eatPlates(eats: TurnEvent[]): Promise<void> {
   await Promise.all(eats.map(async (e, idx) => {
     if (e.kind !== 'eat') return;
     const plate = plates[e.slot];
@@ -291,6 +300,9 @@ async function play(events: TurnEvent[]): Promise<void> {
     pop(to.clone().setY(2), `+10`);
     renderBubble(e.seat);
   }));
+}
+
+async function playRest(events: TurnEvent[]): Promise<void> {
   for (const e of events) {
     if (e.kind === 'together') {
       audio.chime(e.count + 2, e.count);
@@ -329,6 +341,8 @@ async function play(events: TurnEvent[]): Promise<void> {
       if (!game.seats[e.seat]) renderBubble(e.seat);
     }
   }
+  const late = events.filter((x) => x.kind === 'eat' && x.late);
+  if (late.length) { await tweens.wait(0.3); await eatPlates(late); }
   for (const e of events) {
     if (e.kind !== 'refill') continue;
     const p = (e.kitchen === 1 ? kitchenPlates2 : kitchenPlates).shift();
@@ -352,13 +366,13 @@ function endGame(): void {
   const record = total > best;
   if (record) shell.store.set('best', total);
   shell.stat('best', 'Best', Math.max(best, total));
-  if (game.allServed) audio.win(); else audio.lose();
+  if (record) audio.win(); else audio.lose();
   const s = game.score;
   setTimeout(() => {
-    shell.card(`<h2>${game.allServed ? 'Everyone is full!' : 'Kitchen closed'}</h2>
+    shell.card(`<h2>Kitchen closed</h2>
       <div class="big" id="final-score">${total}</div>
-      <p>${game.served} of ${CFG.targetOrders} otters served${game.missed ? ` · ${game.missed} left hungry` : ''}</p>
-      <p style="font-size:14px">Bites ${s.eaten} · Full plates ${s.orders} · Together ${s.together}${s.bonus ? ` · Spare turns ${s.bonus}` : ''}</p>
+      <p>${game.served} otters served in ${game.turns} turns · ${game.missed} left hungry</p>
+      <p style="font-size:14px">Bites ${s.eaten} · Full plates ${s.orders} · Together ${s.together}</p>
       ${record ? '<p class="record">New best!</p>' : `<p>Best: ${best}</p>`}
       <p class="seed" style="font-size:12px;opacity:.7">Seed ${game.seed}</p>`, [
       { label: 'Next round', primary: true, id: 'btn-again', onClick: () => newGame(randomSeed()) },
@@ -374,8 +388,8 @@ function showRules(first: boolean): void {
     <ul>
       <li>Two kitchens (back and front) put a new plate on the belt whenever their spot is empty.</li>
       <li>Several otters eating in the same turn earn a big bonus.</li>
-      <li>The dots show patience. Each bite buys a little more.</li>
-      <li>Serve ${CFG.targetOrders} otters within ${CFG.turns} turns.</li>
+      <li>The dots show patience. Each bite buys a little more. Otters get pickier as the shop gets busy.</li>
+      <li>The shop closes when ${CFG.maxMissed} otters have left hungry. Serve as many as you can!</li>
     </ul>`, [{ label: first ? 'Open the shop' : 'Back to the belt', primary: true, id: 'play', onClick: () => {} }]);
 }
 shell.onHelp = () => showRules(false);
@@ -402,7 +416,7 @@ window.addEventListener('pointerup', (e) => {
 
 exposeTestHook({
   state: () => ({
-    score: game.score.total, turnsLeft: game.turnsLeft, served: game.served, missed: game.missed, over: game.over, allServed: game.allServed,
+    score: game.score.total, turns: game.turns, served: game.served, missed: game.missed, over: game.over,
     busy, ring: game.ring.slice(), seats: game.seats.map((o) => o && { items: o.items, eaten: o.eaten, patience: o.patience }),
     preview: { cw: game.preview(1), ccw: game.preview(-1) }, seed: game.seed, modal: shell.modalOpen,
   }),

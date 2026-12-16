@@ -30,3 +30,4 @@
 .pop.big { font-size: 28px; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, -20%) scale(0.7); } 20% { opacity: 1; transform: translate(-50%, -60%) scale(1.1); } to { opacity: 0; transform: translate(-50%, -170%) scale(1); } }
 @media (max-width: 620px) { .dirs .btn { min-width: 112px; padding: 7px 14px 5px; } .bubble .it { width: 24px; height: 24px; } .bubble .it svg { width: 21px; height: 21px; } .bubble .it.done::after { top: 6px; left: 6px; } }
+#stat-hungry.danger .value { color: #d0563f; }

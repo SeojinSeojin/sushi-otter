@@ -29,7 +29,7 @@ export function potential(g: Game): number {
 function search(g: Game, d: 1 | -1, depth: number): number {
   const c = g.clone();
   c.turn(d);
-  if (depth <= 1 || c.over) return c.score.total + c.served * 5 - c.missed * 60 + (c.over ? 0 : potential(c));
+  if (depth <= 1 || c.over) return c.score.total + c.served * 5 - c.missed * 80 - (c.over ? 5000 : 0) + (c.over ? 0 : potential(c));
   return Math.max(search(c, 1, depth - 1), search(c, -1, depth - 1));
 }
 
@@ -37,7 +37,7 @@ export function playOut(seed: number, strategy: 'random' | 'greedy' | 'clockwise
   const g = new Game(seed, cfg);
   const rng = new Rng(seed ^ 0x5eed);
   let cw = 0, ccw = 0;
-  while (!g.over) {
+  while (!g.over && g.turns < 1000) {
     let d: 1 | -1;
     if (strategy === 'random') d = rng.float() < 0.5 ? 1 : -1;
     else if (strategy === 'clockwise') d = 1;
@@ -46,5 +46,5 @@ export function playOut(seed: number, strategy: 'random' | 'greedy' | 'clockwise
     if (d === 1) cw++; else ccw++;
     g.turn(d);
   }
-  return { seed, strategy, score: g.score.total, served: g.served, allServed: g.allServed, turnsLeft: g.turnsLeft, cw, ccw };
+  return { seed, strategy, score: g.score.total, served: g.served, missed: g.missed, turns: g.turns, cw, ccw };
 }

@@ -34,3 +34,18 @@ Playtest: "so difficult". A second kitchen hatch at slot 6, opposite the first, 
 | lookahead | 1796 | 12.7 | 20/20 |
 
 Serving everyone is now achievable. Score is where planning shows: the lookahead scores about 11% more than spinning one way, mostly from "together" bonuses and unused-turn bonuses.
+
+## v4: endless shift, ends after 10 hungry otters (current)
+Playtest: the round should end on otters who didn't get their sushi. There is no turn limit and no target any more. Orders and kitchen supply are generated endlessly; the shop closes when `maxMissed = 10` otters have left hungry. Starting patience is 8 and drops by 1 every 8 otters served (minimum 4).
+Bug fixed at the same time: an otter who sat down with a wanted plate already in front of it never ate it (eating only happened right after the belt moved). Newly seated otters now take that plate straight away.
+
+16 seeds per strategy:
+
+| Strategy | Mean score | Served | Turns [min / median / max] |
+|---|---:|---:|---|
+| random | 1078 | 8.1 | 39.6 [32 / 39 / 51] |
+| clockwise | 3134 | 25.3 | 57.9 [52 / 58 / 63] |
+| greedy | 2091 | 17.4 | 47.6 [41 / 48 / 59] |
+| lookahead | 3813 | 28.8 | 60.4 [50 / 62 / 67] |
+
+Planning (lookahead) serves about 3.5× as many otters as random play and scores about 22% more than spinning one way.

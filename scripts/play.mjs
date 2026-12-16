@@ -9,7 +9,7 @@ export async function play({ page, base, shot, check, state, mobile }) {
   await page.click('#play');
   await page.waitForTimeout(300);
   let s = await state();
-  check('round starts with full turn budget and 4 otters', s.turnsLeft === 40 && s.seats.filter(Boolean).length === 4 && s.score === 0);
+  check('round starts at turn 0 with 4 otters', s.turns === 0 && s.missed === 0 && s.seats.filter(Boolean).length === 4 && s.score === 0);
   await shot('02-start');
 
   // one turn via swipe (touch) or keyboard (desktop)
@@ -27,11 +27,11 @@ export async function play({ page, base, shot, check, state, mobile }) {
   await page.waitForTimeout(100);
   await settle(page);
   s = await state();
-  check(mobile ? 'swipe turns the belt' : 'arrow key turns the belt', s.turnsLeft === 39, `turnsLeft=${s.turnsLeft}`);
+  check(mobile ? 'swipe turns the belt' : 'arrow key turns the belt', s.turns === 1, `turns=${s.turns}`);
 
-  // play the rest of the round with the planner's choice, pressing the real buttons
+  // play a stretch with the planner's choice, pressing the real buttons
   let ate = false, together = false, turns = 0;
-  while (!(await state()).over && turns < 45) {
+  while (!(await state()).over && turns < 30) {
     const before = await state();
     const d = await page.evaluate(() => window.__game.suggest());
     await page.click(d === 1 ? '#btn-cw' : '#btn-ccw');
@@ -48,8 +48,18 @@ export async function play({ page, base, shot, check, state, mobile }) {
   }
   s = await state();
   check('otters ate and the score rose', ate && s.score > 0, `score=${s.score} served=${s.served} missed=${s.missed}`);
-  check('the round ended (turn budget or all served)', s.over, `turnsLeft=${s.turnsLeft}`);
-  check('several otters served over the round', s.served >= 4, `served=${s.served}`);
+  check('several otters served with careful play', s.served >= 6 && s.missed < 10, `served=${s.served} missed=${s.missed}`);
+  // then spin one way without looking until enough otters leave hungry
+  let spins = 0, dangerShot = false;
+  while (!(await state()).over && spins < 200) {
+    await page.click('#btn-cw');
+    await page.waitForTimeout(30);
+    await settle(page);
+    spins++;
+    if (!dangerShot && (await state()).missed === 8) { dangerShot = true; await shot('04b-hungry'); }
+  }
+  s = await state();
+  check('the round ends when 10 otters have left hungry', s.over && s.missed === 10, `missed=${s.missed} turns=${s.turns}`);
   void together;
   await page.waitForSelector('#btn-retry', { timeout: 6000 });
   await page.waitForTimeout(400);
@@ -61,10 +71,10 @@ export async function play({ page, base, shot, check, state, mobile }) {
   await page.click('#btn-retry');
   await page.waitForTimeout(300);
   s = await state();
-  check('same round restarts from the same seed', s.seed === 777 && s.turnsLeft === 40 && s.score === 0 && !s.over);
+  check('same round restarts from the same seed', s.seed === 777 && s.turns === 0 && s.score === 0 && !s.over);
   // spinning one way only for a few turns still works and the help card opens
   for (let i = 0; i < 3; i++) { await page.click('#btn-ccw'); await settle(page); }
-  check('counter-clockwise turns are counted', (await state()).turnsLeft === 37);
+  check('counter-clockwise turns are counted', (await state()).turns === 3);
   await page.click('#btn-help');
   await page.waitForSelector('#play');
   await shot('06-help');
@@ -72,5 +82,5 @@ export async function play({ page, base, shot, check, state, mobile }) {
   await page.click('#btn-restart');
   await page.waitForTimeout(200);
   s = await state();
-  check('restart starts a fresh round', s.turnsLeft === 40 && s.score === 0);
+  check('restart starts a fresh round', s.turns === 0 && s.score === 0);
 }

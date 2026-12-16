@@ -17,3 +17,8 @@ Known issues / unverified:
 - The planner beats always-clockwise by only ~8% on average (it wins 41 of 60 rounds), so spinning one way is a viable if weaker strategy.
 - On tall phones there is empty space above the counter.
 - Fun and session length with real players are unverified; only Chromium emulation was tested.
+
+## v4 (after playtest)
+- Endless shift: no turn limit; the shop closes when 10 otters have left hungry (HUD: Served, Hungry n/10). Patience ramps down as more otters are served.
+- Bug fix: an otter seated facing a plate it wanted never ate it; now it eats immediately.
+- Two kitchens (v3). Tests: 13 pass; smoke covers careful play then spinning until 10 hungry.
